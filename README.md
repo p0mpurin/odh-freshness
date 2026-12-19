@@ -4,7 +4,17 @@ SPDX-FileCopyrightText: 2026 The odh-freshness contributors
 SPDX-License-Identifier: CC0-1.0
 -->
 
-# Open Data Hub freshness monitor
+# Pulse · Open Data Hub monitoring
+
+[Dashboard](https://p0mpurin.github.io/odh-freshness/) · [Compatibility reports](https://p0mpurin.github.io/odh-freshness/#view=Compatibility) · [Original station report](https://p0mpurin.github.io/odh-freshness/legacy/)
+
+Pulse is an independent community project. The dashboard reads [public monitoring snapshots](https://github.com/p0mpurin/pulse-snapshots/tree/latest) of Open Data Hub data. The monitor normally checks hourly. Check the displayed timestamps for delays. Charts use historical summaries and station details show the latest check.
+
+The Issues view lists automated findings. Verify each one before reporting it. Saved AI suggestions are dated and can be wrong. Visitors cannot edit the list or run the assistant.
+
+The dashboard source is in `ui/`. Use Node 24, run `npm ci` in that directory, then `npm test` and `npm run build:pages`. Serve `dist-pages` at `/odh-freshness/` alongside the public data at `/pulse-snapshots/`. GitHub Actions also generates the original report described below. The original data.json and report.json download URLs still work.
+
+## Original freshness monitor
 
 Shows which stations in the [Open Data Hub](https://opendatahub.com/) Mobility API are
 flagged **active** but have stopped sending data, **when they stopped**, and for some

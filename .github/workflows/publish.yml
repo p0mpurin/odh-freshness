@@ -46,8 +46,21 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: go.mod
-      - name: Check the Open Data Hub
-        run: go run . -out public
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build the read-only Pulse dashboard
+        working-directory: ui
+        run: |
+          npm ci
+          node --test migration.test.mjs
+          npm run build:pages
+          cp -R dist-pages ../public
+      - name: Refresh the original report and keep its download URLs
+        run: |
+          go run . -out public/legacy
+          cp public/legacy/data.json public/legacy/report.json public/
         env:
           CARTO_API_KEY: ${{ vars.CARTO_API_KEY }}
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
