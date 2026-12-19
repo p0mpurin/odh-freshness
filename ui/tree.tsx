@@ -224,8 +224,10 @@ function Tree({
       el.style.cursor = i >= 0 ? "pointer" : "";
       if (i !== state.current.hot) setHot((state.current.hot = i));
     };
-    const leave = () => {
+    const leave = (e: PointerEvent) => {
       wanted = 0;
+      // A name under the pointer has already chosen its leaves.
+      if ((e.relatedTarget as Element | null)?.closest?.("[data-call]")) return;
       setHot((state.current.hot = -1));
     };
     const click = (e: MouseEvent) => {
