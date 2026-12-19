@@ -68,7 +68,7 @@ export function Registry({ d, q }: View) {
       ))}
       <section>
         <Table
-          cols={["Dependency", "Model or route", "Removed after", "Source"]}
+          cols={["Dependency", "Model or route", "Planned removal", "Source"]}
           rows={list}
           render={(r) => (
             <>

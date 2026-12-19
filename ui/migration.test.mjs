@@ -6,9 +6,11 @@ import {
   checklist,
   deadline,
   earliest,
+  longDate,
   migrations,
   open,
   scopedProjects,
+  target,
 } from "./migration.ts";
 
 const place = {
@@ -144,4 +146,15 @@ test("a scoped checklist contains review steps and safe evidence without source 
     },
   ]);
   assert.doesNotMatch(unsafe, /javascript:|\n# <tag>/);
+});
+
+test("dates are written out, with or without a day", () => {
+  assert.equal(longDate("2026-12-31"), "31 December 2026");
+  assert.equal(longDate("2027-05"), "May 2027");
+});
+
+test("the new name is read from the advice", () => {
+  assert.equal(target("Use GpsInfo"), "GpsInfo");
+  assert.equal(target("Check the migration notes."), "");
+  assert.equal(target(""), "");
 });

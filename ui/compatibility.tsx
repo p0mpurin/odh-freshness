@@ -2,17 +2,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { useQuery } from "@tanstack/react-query";
 import { change, download, get, link, type View, published } from "./data";
+import { Specimen, type Leaf } from "./tree";
 import { Dialog, Empty, Filter, Panel, SearchBox, Table } from "./shared";
 
 import {
   checklist,
   deadline,
   earliest,
+  longDate,
   matches,
   migrations,
   open,
   scopedProjects,
   sourceURL,
+  target,
   type Finding,
   type Project,
   type Report,
@@ -91,15 +94,13 @@ export function Compatibility({ q }: Pick<View, "q">) {
       </Panel>
     );
 
-  const deadlines = new Map<string, { findings: number; repos: Set<string> }>();
+  const deadlines = new Map<string, { repos: Set<string> }>();
   for (const p of projects) {
     for (const f of open(p.latest, { ...q, when: "" })) {
       const when = f.removed || "undated";
       const x = deadlines.get(when) || {
-        findings: 0,
         repos: new Set<string>(),
       };
-      x.findings++;
       x.repos.add(p.latest.repo);
       deadlines.set(when, x);
     }
@@ -125,53 +126,116 @@ export function Compatibility({ q }: Pick<View, "q">) {
   const selected = projects.find((p) => p.latest.repo === q.repo);
   const group = groups.find((g) => g.key === q.migration);
   const byChange = q.group === "change";
+  const dated = !!q.when && q.when !== "undated";
+  const everything = projects.filter(
+    (p) => open(p.latest, { ...q, when: "" }).length,
+  ).length;
+  const found = new Map(list.map((p) => [p.latest.repo, p.latest.findings]));
+  const scanned = projects
+    .map((p) => p.latest.scanned)
+    .filter(Boolean)
+    .sort()
+    .at(-1)
+    ?.slice(0, 10);
+  const leaves = projects.map(({ latest: r }): Leaf => {
+    const own = found.get(r.repo) || [];
+    const when = earliest(own);
+    return {
+      id: r.repo,
+      name: short(r.repo),
+      size: r.files,
+      troubled: open(r).length > 0,
+      count: own.length,
+      tone: !own.length
+        ? "ok"
+        : when && daysLeft(when) <= 60
+          ? "urgent"
+          : "later",
+      note: own.length
+        ? `${own.length} ${own.length === 1 ? "place" : "places"} to update` +
+          (when ? `, ${remaining(when)}` : "")
+        : "Nothing found",
+      href: link("Compatibility", { ...q, page: "", repo: r.repo }),
+    };
+  });
   const filtered = q.q || q.when || q.confidence || q.activity || q.dependency;
   const href = (values: Record<string, string>) =>
     link("Compatibility", { ...q, page: "", ...values });
   return (
     <>
-      <Panel
-        title="Migration deadlines"
-        action={
-          <a href="https://github.com/noi-techpark/opendatahub-content-api/issues/578">
-            Content API #578 ↗
-          </a>
+      <Specimen
+        leaves={leaves}
+        named={list.map((p) => p.latest.repo)}
+        heads={["Component", "Places"]}
+        title={
+          <h1>
+            <em>{list.length}</em> web{" "}
+            {list.length === 1
+              ? "component still reads"
+              : "components still read"}{" "}
+            {dated
+              ? `fields that Open Data Hub plans to remove after ${longDate(q.when)}`
+              : q.when
+                ? "deprecated fields without a removal date"
+                : "deprecated Open Data Hub fields"}
+          </h1>
         }
+        inset={
+          dated &&
+          daysLeft(q.when) > 0 && (
+            <>
+              <b>Time to removal</b>
+              <strong>{daysLeft(q.when)}</strong>
+              <small>{daysLeft(q.when) === 1 ? "day left" : "days left"}</small>
+            </>
+          )
+        }
+        facts={[
+          `${projects.length} components scanned`,
+          `${count} places to update`,
+          `Last scan ${scanned || "unknown"}`,
+        ]}
+        legend={[
+          ["urgent", "Removal within 60 days"],
+          ["later", "Later, or no date yet"],
+          ["ok", filtered ? "Nothing found for this filter" : "Nothing found"],
+        ]}
       >
-        <article className="checks">
-          {[...deadlines]
-            .sort(([a], [b]) => deadline(a) - deadline(b))
-            .map(([when, x]) => (
-              <a
-                key={when}
-                aria-current={when === q.when ? "true" : undefined}
-                href={href({ when: when === q.when ? "" : when })}
-              >
-                <small>
-                  {when === "undated"
-                    ? "No announced date"
-                    : when + " · " + remaining(when)}
-                </small>
-                <b>
-                  {x.repos.size} {x.repos.size === 1 ? "project" : "projects"}
-                </b>
-                <small>
-                  {x.findings} open {x.findings === 1 ? "finding" : "findings"}
-                </small>
-              </a>
-            ))}
-        </article>
-        <p className="explain">
-          {projects.length} repositories analysed · Latest scan{" "}
-          {projects
-            .map((p) => p.latest.scanned)
-            .filter(Boolean)
-            .sort()
-            .at(-1)
-            ?.slice(0, 10) || "unknown"}
-          . Dates are planned changes. Verify removal with the API owner.
+        <p>
+          Each clump of leaves is one public component. Pulse read its source
+          code and compared it with the API contract. The components named here
+          have code to update, with the number of places.
         </p>
-      </Panel>
+      </Specimen>
+      <nav className="trail" aria-label="Removal date">
+        <a
+          href={href({ when: "" })}
+          aria-current={!q.when ? "true" : undefined}
+        >
+          <i />
+          <b>All dates</b>
+          <small>{everything} components</small>
+        </a>
+        {[...deadlines]
+          .sort(([a], [b]) => deadline(a) - deadline(b))
+          .map(([when, x]) => (
+            <a
+              key={when}
+              className={
+                when !== "undated" && daysLeft(when) <= 60 ? "urgent" : ""
+              }
+              aria-current={when === q.when ? "true" : undefined}
+              href={href({ when })}
+            >
+              <i />
+              <b>{when === "undated" ? "No date yet" : longDate(when)}</b>
+              <small>
+                {x.repos.size} {x.repos.size === 1 ? "component" : "components"}
+                {when !== "undated" && " · " + remaining(when)}
+              </small>
+            </a>
+          ))}
+      </nav>
       <div className="tools migration-filters">
         <SearchBox placeholder="Repository, field, model or file" />
         <Filter
@@ -204,7 +268,7 @@ export function Compatibility({ q }: Pick<View, "q">) {
             href={href({ group: "" })}
             aria-current={!byChange ? "true" : undefined}
           >
-            By repository · {reports.length}
+            By component · {reports.length}
           </a>
           <a
             href={href({ group: "change" })}
@@ -213,9 +277,6 @@ export function Compatibility({ q }: Pick<View, "q">) {
             By change · {groups.length}
           </a>
         </div>
-        <small>
-          {count} open {count === 1 ? "finding" : "findings"}
-        </small>
         <ExportPlan reports={reports} />
         <button
           disabled={!count}
@@ -225,40 +286,54 @@ export function Compatibility({ q }: Pick<View, "q">) {
         </button>
       </div>
       <section className="migrations">
+        <header>
+          <h2>{byChange ? "What to change" : "Where to change it"}</h2>
+          <a href="https://github.com/noi-techpark/opendatahub-content-api/issues/578">
+            Discussion in #578 ↗
+          </a>
+        </header>
+        <p className="explain">
+          {byChange
+            ? "Each row is one change. On the left is the old field and what to use instead, on the right the components that need it. Open either one to see the exact lines."
+            : "Open a component to see the exact lines and what to use instead."}{" "}
+          Matches come from automatic code analysis, so check each one before
+          editing.
+        </p>
         {byChange ? (
-          <Table
-            cols={[
-              "Dependency",
-              "Suggested change",
-              "Repositories",
-              "Findings",
-              "Removed after",
-            ]}
-            rows={groups}
-            render={(g) => (
-              <>
-                <td>
-                  <a className="strong" href={href({ migration: g.key })}>
-                    {[...g.names].sort().join(", ")}
+          groups.length ? (
+            <ol className="swaps">
+              {groups.map((g) => (
+                <li key={g.key}>
+                  <a className="swap" href={href({ migration: g.key })}>
+                    <Swap group={g} />
+                    <small>
+                      {g.model && `In ${g.model} · `}
+                      {g.removed
+                        ? "planned removal after " + longDate(g.removed)
+                        : "no removal date yet"}
+                    </small>
                   </a>
-                  <p>{g.model}</p>
-                </td>
-                <td className="advice">
-                  {g.replacement || "Check the contract"}
-                </td>
-                <td data-label="Repositories">{g.reports.length}</td>
-                <td data-label="Findings">{g.count}</td>
-                <td data-label="Removed after">
-                  {g.removed || "No announced date"}
-                </td>
-              </>
-            )}
-          />
+                  <div>
+                    <p>{g.replacement || "Check the contract"}</p>
+                    <div className="chips">
+                      {g.reports.map((r) => (
+                        <a key={r.repo} href={href({ repo: r.repo })}>
+                          {short(r.repo)} <b>{r.findings.length}</b>
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <Empty>No matching changes</Empty>
+          )
         ) : (
           <Table
             cols={[
-              "Repository",
-              "Open findings",
+              "Component",
+              "Places to update",
               "Earliest removal",
               "Since last report",
             ]}
@@ -276,11 +351,11 @@ export function Compatibility({ q }: Pick<View, "q">) {
                         repo: p.latest.repo,
                       })}
                     >
-                      {p.latest.repo.split("/").pop()}
+                      {short(p.latest.repo)}
                     </a>
                     {p.latest.archived && <p>Archived</p>}
                   </td>
-                  <td data-label="Open findings">
+                  <td data-label="Places to update">
                     {found.length}
                     <p>
                       {found.filter((f) => f.confidence === "high").length} high
@@ -288,7 +363,7 @@ export function Compatibility({ q }: Pick<View, "q">) {
                     </p>
                   </td>
                   <td data-label="Earliest removal">
-                    {when || "No announced date"}
+                    {when ? longDate(when) : "No date yet"}
                     {when && <p>{remaining(when)}</p>}
                   </td>
                   <td data-label="Since last report">{trend(p, q)}</td>
@@ -298,8 +373,8 @@ export function Compatibility({ q }: Pick<View, "q">) {
           />
         )}
       </section>
-      {dependencies.size > 1 && (
-        <Panel title="Most used deprecated dependencies">
+      {!byChange && dependencies.size > 1 && (
+        <Panel title="Most used deprecated fields">
           <Table
             pager="names"
             size={12}
@@ -351,6 +426,41 @@ export function Compatibility({ q }: Pick<View, "q">) {
       {selected && <Detail project={selected} q={q} />}
       {group && <ChangeDetail group={group} />}
     </>
+  );
+}
+
+const short = (repo: string) => repo.replace(/^.*\/(webcomp-)?/, "");
+
+// Old name and new name, side by side.
+function Swap({ group: g }: { group: Migration }) {
+  const to = target(g.replacement);
+  return (
+    <span className="names">
+      {[...g.names].sort().map((name) => (
+        <del key={name}>{name}</del>
+      ))}
+      {to && (
+        <>
+          <span aria-label="becomes">→</span>
+          <ins>{to}</ins>
+        </>
+      )}
+    </span>
+  );
+}
+
+// The field is marked so that it stands out in the line.
+function Code({ text, name }: { text: string; name: string }) {
+  const parts = text.split(name);
+  return (
+    <pre>
+      {parts.map((x, i) => (
+        <span key={i}>
+          {i > 0 && <mark>{name}</mark>}
+          {x}
+        </span>
+      ))}
+    </pre>
   );
 }
 
@@ -406,7 +516,7 @@ function Evidence({ report }: { report: Report }) {
           <small>
             {f.name} · {f.kind} · {f.confidence} confidence
           </small>
-          {f.snippet && <pre>{f.snippet}</pre>}
+          {f.snippet && <Code text={f.snippet} name={f.name} />}
         </div>
       ))}
     </>
@@ -419,9 +529,13 @@ function Advice({ group: g }: { group: Migration }) {
       <p>
         {g.model && g.model + " · "}
         {g.removed
-          ? "Planned after " + g.removed + " · " + remaining(g.removed)
-          : "No announced date"}
+          ? "Planned removal after " +
+            longDate(g.removed) +
+            " · " +
+            remaining(g.removed)
+          : "No removal date yet"}
       </p>
+      <Swap group={g} />
       <p>{g.replacement || "Confirm the supported replacement."}</p>
     </>
   );

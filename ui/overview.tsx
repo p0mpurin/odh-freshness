@@ -15,6 +15,7 @@ import { daysLeft, nextDeadline, useProjects } from "./compatibility";
 import { Assistant, More, useWorklist } from "./assistant";
 import { Pinned, Poster, useLive } from "./live";
 import { Due, reasons, todo } from "./issues";
+import { Specimen, Spark, type Leaf } from "./tree";
 
 export function Trend({
   history,
@@ -118,6 +119,7 @@ function Band({ d }: { d: View["d"] }) {
 }
 
 const day = 86400;
+const share = (s: Summary) => (s.Streams ? (100 * s.Good) / s.Streams : 0);
 
 // The dot map covers Switzerland and South Tyrol, where nearly all stations are.
 const [west, east, south, north] = [5.9, 12.55, 45.75, 47.85];
@@ -183,8 +185,8 @@ function Dots({ rows }: { rows: View["d"]["Rows"] }) {
         })}
       </svg>
       <small>
-        {n(total)} stations in and around Switzerland and South Tyrol. Red: most
-        nearby stations are late or stopped. Grey: no recent verdict.
+        {n(total)} stations in and around Switzerland and South Tyrol. Orange:
+        most nearby stations are late or stopped. Grey: no recent verdict.
       </small>
     </a>
   );
@@ -228,21 +230,76 @@ export function Overview({ d, h, own }: View & { own: boolean }) {
       to: link("API Health"),
     },
   ];
+  // Trees show the share of rated measurements that is late or has stopped.
+  const leaves = Object.entries(d.Providers).map(
+    ([name, [stations, good, bad]]): Leaf => {
+      const share = good + bad ? bad / (good + bad) : -1;
+      return {
+        id: name,
+        name,
+        size: stations,
+        troubled: share > 0.1,
+        count: bad,
+        tone:
+          share < 0
+            ? "none"
+            : share > 0.5
+              ? "urgent"
+              : share > 0.1
+                ? "later"
+                : "ok",
+        note:
+          share < 0
+            ? `${n(stations)} stations, not rated yet`
+            : `${n(stations)} stations, ${Math.round(100 * share)}% late or stopped`,
+        href: link("Providers", { origin: name }),
+      };
+    },
+  );
+  const worst = providers.slice(0, 10).map(([name]) => name);
   return (
     <>
-      {live && <Poster d={live} more />}
+      <Specimen
+        leaves={leaves}
+        named={worst}
+        heads={["Provider", "Late"]}
+        title={
+          <h1>
+            <em>{share(d).toFixed(1)}%</em> of Open Data Hub measurements arrive
+            on time
+          </h1>
+        }
+        inset={
+          h.length > 5 && (
+            <Spark
+              title="On time"
+              note={`${share(h.at(-1)!).toFixed(1)}% to ${share(h[0]).toFixed(1)}% since ${date(h.at(-1)!.At)}`}
+              values={h.map(share).toReversed()}
+            />
+          )
+        }
+        facts={[
+          `${n(d.Stations)} stations checked`,
+          `${n(d.Streams)} measurements`,
+          `${n(d.Bad)} late or stopped`,
+        ]}
+        legend={[
+          ["urgent", "Mostly late or stopped"],
+          ["later", "Partly late"],
+          ["ok", "On time"],
+          ["none", "Not rated yet"],
+        ]}
+      >
+        <p>
+          Pulse checks every station of Open Data Hub South Tyrol once an hour.
+          Each clump of leaves is one data provider. The providers named here
+          have the most measurements that are late or have stopped.
+        </p>
+      </Specimen>
+      <Band d={d} />
       {!published && <Pinned />}
+      {live && <Poster d={live} more />}
       <div className="hero">
-        <a href={link("Measurements")}>
-          <strong>
-            {d.Streams ? ((100 * d.Good) / d.Streams).toFixed(1) : "—"}
-            <sup>%</sup>
-          </strong>
-          <p>
-            of {n(d.Streams)} measurements arrive on time.{" "}
-            {d.Bad ? n(d.Bad) + " are late or have stopped." : "None are late."}
-          </p>
-        </a>
         {deadline && (
           <a
             className="due"
@@ -257,7 +314,6 @@ export function Overview({ d, h, own }: View & { own: boolean }) {
         )}
         <Dots rows={d.Rows} />
       </div>
-      <Band d={d} />
       {list && (
         <div className="work">
           <Panel

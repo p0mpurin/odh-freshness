@@ -35,6 +35,7 @@ import {
   Gauge,
 } from "lucide-react";
 import "@fontsource-variable/archivo/standard.css";
+import "@fontsource-variable/geist-mono";
 import "./style.css";
 import {
   get,
@@ -101,6 +102,24 @@ const nav = [
     ],
   ],
 ] as const;
+// One sentence per page, for people who open a shared link first.
+const about: Record<string, string> = {
+  Live: "The values Open Data Hub reports for South Tyrol: parking, weather, snow, rivers and charging.",
+  Issues:
+    "Problems Pulse found in Open Data Hub data and code, with evidence and a suggested fix.",
+  Incidents:
+    "Groups of stations that went late or silent together, with the likely place of the fault.",
+  Stations: "Every sensor, car park and charger, and when it last sent data.",
+  Measurements:
+    "Each value a station reports, checked against how often it normally arrives.",
+  Datasets: "The dataset list that Open Data Hub publishes.",
+  Providers: "Who delivers the data, and how much of it arrives on time.",
+  "API Health": "Whether the Open Data Hub APIs answer, and how fast.",
+  "Data Quality": "Stations with positions or names that look wrong.",
+  Map: "All stations with a position. Orange stations are late or have stopped.",
+  Deprecations: "API fields and addresses that Open Data Hub plans to remove.",
+  Changelog: "What changed between checks.",
+};
 const items = nav.flatMap(([, a]) => [...a]);
 function Palette({
   d,
@@ -183,9 +202,7 @@ function App() {
     [search, setSearch] = useState(false),
     [open, setOpen] = useState(false),
     [dark, setDark] = useState(
-      localStorage.theme
-        ? localStorage.theme === "dark"
-        : matchMedia("(prefers-color-scheme: dark)").matches,
+      localStorage.theme ? localStorage.theme === "dark" : true,
     );
   const q = params(),
     view = q.view || (q.origin || q.date || q.feed ? "Stations" : "Overview"),
@@ -321,8 +338,31 @@ function App() {
       >
         <a className="brand" href={link("Overview")}>
           <svg viewBox="0 0 32 32" aria-hidden="true">
-            <circle cx="16" cy="16" r="16" />
-            <path d="M16 16 16 5M16 16l8 5" />
+            <path
+              className="wood"
+              d="M8.2 13C11.8 14.2 14.1 16.2 14.1 20.2 14.1 26 10.4 30 2 30.6 7.6 28.2 10.2 25 10.2 20.6 10.2 17.8 9 16 6.8 14.8Z"
+            />
+            <path
+              className="wood"
+              d="M8.2 13C11.8 14.2 14.1 16.2 14.1 20.2 14.1 26 10.4 30 2 30.6 7.6 28.2 10.2 25 10.2 20.6 10.2 17.8 9 16 6.8 14.8Z"
+              transform="translate(32) scale(-1 1)"
+            />
+            <path
+              className="wood"
+              d="M14.9 13.6H17.1C17.1 20.4 17.5 25.6 19 31L16 28.8 13 31C14.5 25.6 14.9 20.4 14.9 13.6Z"
+            />
+            <path
+              d="M0 0C-5-2.8-5-8 0-12.4 5-8 5-2.8 0 0Z"
+              transform="translate(16 13)"
+            />
+            <path
+              d="M0 0C-5-2.8-5-8 0-12.4 5-8 5-2.8 0 0Z"
+              transform="translate(8.6 14.4) rotate(-56) scale(.8)"
+            />
+            <path
+              d="M0 0C-5-2.8-5-8 0-12.4 5-8 5-2.8 0 0Z"
+              transform="translate(23.4 14.4) rotate(56) scale(.8)"
+            />
           </svg>
           Pulse
         </a>
@@ -445,12 +485,7 @@ function App() {
             </p>
           )}
           {reportsOnly ? (
-            <>
-              <div className="heading">
-                <h1>{view}</h1>
-              </div>
-              <Compatibility q={q} />
-            </>
+            <Compatibility q={q} />
           ) : (
             d && (
               <SnapshotPage
@@ -524,7 +559,10 @@ function SnapshotPage({
       )}
       <div className="heading">
         <div>
-          <h1>{published && view === "Live" ? "Readings" : view}</h1>
+          {view !== "Overview" && (
+            <h1>{published && view === "Live" ? "Readings" : view}</h1>
+          )}
+          {about[view] && <p className="about">{about[view]}</p>}
           <p title={date(d.At)} hidden={view === "Live"}>
             {view === "Overview" && (
               <>

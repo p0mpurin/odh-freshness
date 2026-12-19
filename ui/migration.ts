@@ -67,6 +67,23 @@ export function deadline(when: string) {
   return d ? Date.UTC(y, m - 1, d + 1) : Date.UTC(y, m, 1);
 }
 
+// "2026-12-31" becomes "31 December 2026" and "2027-05" "May 2027".
+export function longDate(when: string) {
+  const [y, m, d] = when.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d || 1)).toLocaleDateString("en-GB", {
+    day: d ? "numeric" : undefined,
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+// The new name in advice such as "Use GpsInfo" or "Read Tags and filter".
+export const target = (advice: string) =>
+  /\b(?:[Uu]se|[Rr]ead|and) ((?:[A-Z]|\/v1\/)[\w./{}]*\w)/.exec(
+    advice || "",
+  )?.[1] || "";
+
 export function earliest(found: Finding[]) {
   return (
     found

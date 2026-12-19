@@ -207,12 +207,12 @@ export function Skyline({ list }: { list: Weather[] }) {
       {shape.ice !== null && (
         <g className="ice">
           <path d={`M0,${shape.level}H${wide}`} />
-          <text x={small ? 8 : 0} y={shape.level + 23}>
+          <text x={small ? 8 : 0} y={shape.level + 25}>
             0 °C
           </text>
           <text
             x={wide - (small ? 8 : 0)}
-            y={shape.level + 23}
+            y={shape.level + 25}
             textAnchor="end"
           >
             {n(shape.ice)} m
@@ -291,7 +291,7 @@ export function Poster({ d, more }: { d: Current; more?: boolean }) {
           <Skyline list={weather} />
           <small>
             Skyline of {weather.length} weather stations at their real altitude,
-            from west to east. White is frost.
+            from west to east. White is frost, green is above freezing.
           </small>
         </>
       )}
