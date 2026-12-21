@@ -2150,3 +2150,13 @@ dialog.small {
     flex-basis: 150px;
   }
 }
+
+.map-failed {
+  padding: 2rem;
+  border: 1px solid var(--line);
+  font-family: "Geist Mono Variable", monospace;
+}
+.map-failed button {
+  margin-left: 0.5rem;
+  text-decoration: underline;
+}

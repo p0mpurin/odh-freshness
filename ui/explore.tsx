@@ -1,7 +1,39 @@
 import { Source } from "./health";
 import { published } from "./data";
-import { lazy, Suspense } from "react";
-const StationMap = lazy(() => import("./map"));
+import { Component, lazy, Suspense, type ReactNode } from "react";
+// Each release renames the map file, so a tab opened before a release asks
+// for a file that is gone. Reload once to fetch the current release.
+const reloaded = "pulse-map-reload";
+const StationMap = lazy(() =>
+  import("./map").then(
+    (m) => {
+      sessionStorage.removeItem(reloaded);
+      return m;
+    },
+    (e) => {
+      if (sessionStorage.getItem(reloaded)) throw e;
+      sessionStorage.setItem(reloaded, "1");
+      location.reload();
+      return new Promise<never>(() => {});
+    },
+  ),
+);
+class MapFrame extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <p className="map-failed">
+        The map could not load.{" "}
+        <button onClick={() => location.reload()}>Reload the page</button>
+      </p>
+    ) : (
+      this.props.children
+    );
+  }
+}
 import { useMemo } from "react";
 import {
   type Station,
@@ -351,9 +383,11 @@ export function Explore(v: View) {
         </button>
       </div>
       {q.view === "Map" && (
-        <Suspense fallback="Loading map…">
-          <StationMap rows={rows} />
-        </Suspense>
+        <MapFrame>
+          <Suspense fallback="Loading map…">
+            <StationMap rows={rows} />
+          </Suspense>
+        </MapFrame>
       )}
       <section>
         {q.view === "Data Quality" ? (
